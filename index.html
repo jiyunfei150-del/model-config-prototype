@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模型配置原型</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1f2329;--muted:#5f6672;--line:#e5e7eb;--line2:#f0f1f3;--input:#d0d3d9;--new:#f0a875;--newbg:#fffaf6;--tag:#fff1e6;--tagfg:#b93d0a;--err:#b42318;--btn:#1b2559}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:'PingFang SC','Microsoft YaHei',system-ui,sans-serif}
+.wrap{max-width:1400px;margin:24px auto;padding:0 16px;display:flex;flex-direction:column;gap:24px}
+.card{background:var(--card);border-radius:8px;padding:28px 32px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:20px;font-weight:600}h2{margin:0;font-size:16px;font-weight:600}
+p.lead{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.6}
+.modes{display:flex;flex-wrap:wrap;gap:12px 40px;font-size:14px}
+.modes div{display:flex;align-items:center;gap:12px}.modes .k{color:var(--muted)}
+.modes .v{border:1px solid var(--input);border-radius:4px;padding:7px 12px;min-width:200px}
+.fws{display:flex;flex-wrap:wrap;gap:16px}
+.fw{flex:1 1 400px;min-width:0;border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.fw .t{font-size:16px;font-weight:600}.fw .s{font-size:12px;color:var(--muted);margin-bottom:8px}
+.grid{display:grid;grid-template-columns:44px minmax(0,1fr) 104px;gap:6px 10px;align-items:center}
+.head{font-size:12px;color:var(--muted)}
+.tier{padding:10px 0;border-top:1px solid var(--line2)}
+.tag{background:var(--tag);color:var(--tagfg);border-radius:3px;padding:0 4px;font-size:11px;margin-left:4px}
+select{min-width:0;width:100%;height:36px;padding:0 8px;border:1px solid var(--input);border-radius:4px;background:#fff;font-size:13px;color:var(--fg)}
+select.lv{border-color:var(--new)}
+select.fb{border:1px dashed var(--new);background:var(--newbg)}
+select:disabled{background:var(--bg);color:#6b7280}
+.fblabel{font-size:12px;color:var(--tagfg);text-align:right}
+.err{font-size:12px;color:var(--err)}
+.results{display:flex;flex-wrap:wrap;gap:16px 32px}
+.res{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.res .g{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:10px}
+.hint{font-size:12px;color:var(--muted)}
+.save{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+button{height:40px;padding:0 20px;border:0;border-radius:4px;background:var(--btn);color:#fff;font-size:14px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-weight:500;padding:10px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line2)}
+.notes{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);line-height:1.6}
+.scroll{overflow-x:auto}
+@media (max-width:600px){.card{padding:20px 16px}.fw{flex-basis:100%}.res{flex-basis:100%}.modes .v{min-width:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section class="card">
+  <div>
+    <h1>模型配置</h1>
+    <p class="lead">本次新增两处（橙色标出）：① 每个模型下拉右侧加「思考等级」；② 三个框架每一档的模型下面加一个「兜底」模型。思考等级的选项随所选型号变化，列表由后端接口给出，页面不写死。下拉可点选，换型号时等级会按规则重置。</p>
+  </div>
+  <div class="modes">
+    <div><span class="k">快速模式</span><span class="v">cx 框架</span></div>
+    <div><span class="k">深度模式</span><span class="v">cc 框架</span></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <h2>框架与过程模型</h2>
+    <div class="fws" id="fws"></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <h2>结果与分析模型</h2>
+    <div class="results" id="results"></div>
+    <span class="err" id="resultClash" hidden>结果兜底模型须与主模型不同</span>
+  </div>
+  <div class="save">
+    <button type="button">校验并保存</button>
+    <span class="hint">保存成功后配置自动生效，不用重启</span>
+  </div>
+</section>
+
+<section class="card">
+  <div>
+    <h1>思考等级列表</h1>
+    <p class="lead">每个型号能选哪几级由后端按型号给出，下拉就列这几项，按表里顺序；进页面默认选中「平时」那一级。只有一项的置灰。下表是页面上现有型号的当前值，以接口返回为准。</p>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>型号</th><th>厂商</th><th>可选等级（下拉顺序）</th><th>平时</th></tr></thead>
+    <tbody>
+      <tr><td>claude-sonnet-5-5</td><td>Anthropic 官方</td><td>关闭、低、中、高、很高、最高</td><td>关闭</td></tr>
+      <tr><td>claude-opus-5-5</td><td>Anthropic 官方</td><td>低、中、高、很高、最高</td><td>高</td></tr>
+      <tr><td>local/glm-5.3 系</td><td>内网网关</td><td>低、高、最高</td><td>低</td></tr>
+      <tr><td>local/deepseek 系</td><td>内网网关</td><td>关闭、高、最高</td><td>关闭</td></tr>
+      <tr><td>内网其余型号</td><td>内网网关</td><td>关闭（置灰）</td><td>关闭</td></tr>
+      <tr><td>glm-5.4、glm-5.3</td><td>智谱 GLM Coding</td><td>关闭、开启</td><td>关闭</td></tr>
+      <tr><td>kimi-k3.1-pro</td><td>Kimi 官方</td><td>关闭、开启</td><td>关闭</td></tr>
+      <tr><td>gpt-6.1-sol</td><td>AI 网关（主网关）</td><td>关闭、开启</td><td>关闭</td></tr>
+      <tr><td>思考关不掉的型号</td><td>各厂商</td><td>开启（置灰）</td><td>开启</td></tr>
+      <tr><td>其余型号</td><td>各厂商</td><td>关闭、开启</td><td>关闭</td></tr>
+    </tbody>
+  </table></div>
+  <div class="notes">
+    <span>等级 id 与显示名：off 关闭 · on 开启 · low 低 · medium 中 · high 高 · xhigh 很高 · max 最高</span>
+    <span>换了型号：原等级还在新型号的列表里就保留，不在就改成新型号的「平时」。</span>
+    <span>cx 框架只认开 / 关，选任一强度档等同于「开启」。</span>
+  </div>
+</section>
+
+</div>
+<script>
+var NAMES={off:'关闭',on:'开启',low:'低',medium:'中',high:'高',xhigh:'很高',max:'最高'};
+var MODELS=[
+ {id:'glm-5.4',label:'Glm-5.4(官方) · 智谱 GLM Coding · 外部',levels:['off','on'],def:'off'},
+ {id:'glm-5.3',label:'Glm-5.3(官方) · 智谱 GLM Coding · 外部',levels:['off','on'],def:'off'},
+ {id:'hy4',label:'hy4(opencode) · OpenCode Go · 外部',levels:['off','on'],def:'off'},
+ {id:'claude-sonnet-5-5',label:'Claude-sonnet-5-5(官方) · Anthropic 官方 · 外部',levels:['off','low','medium','high','xhigh','max'],def:'off'},
+ {id:'claude-opus-5-5',label:'Claude-opus-5-5(官方) · Anthropic 官方 · 外部',levels:['low','medium','high','xhigh','max'],def:'high'},
+ {id:'kimi-k3.1-pro',label:'K3.1 Pro(官方) · Kimi 官方 · 外部',levels:['off','on'],def:'off'},
+ {id:'gpt-6.1-sol',label:'Gpt-6.1-sol(AI网关) · AI 网关（主网关） · 外部',levels:['off','on'],def:'off'},
+ {id:'local/glm-5.3-flash',label:'Local/glm-5.3-flash(内网) · 内网网关 · 内部',levels:['low','high','max'],def:'low'}
+];
+var sel={
+ 'cc.low.main':{model:'glm-5.4',level:'off'},'cc.low.fb':{model:'glm-5.3',level:'off'},
+ 'cc.medium.main':{model:'hy4',level:'off'},'cc.medium.fb':{model:'glm-5.4',level:'off'},
+ 'cc.high.main':{model:'claude-sonnet-5-5',level:'xhigh'},'cc.high.fb':{model:'claude-opus-5-5',level:'high'},
+ 'cx.low.main':{model:'kimi-k3.1-pro',level:'off'},'cx.low.fb':{model:'glm-5.4',level:'off'},
+ 'cx.medium.main':{model:'gpt-6.1-sol',level:'off'},'cx.medium.fb':{model:'glm-5.4',level:'off'},
+ 'cx.high.main':{model:'gpt-6.1-sol',level:'on'},'cx.high.fb':{model:'kimi-k3.1-pro',level:'off'},
+ 'react.low.main':{model:'glm-5.3',level:'off'},'react.low.fb':{model:'glm-5.4',level:'off'},
+ 'react.medium.main':{model:'glm-5.3',level:'off'},'react.medium.fb':{model:'glm-5.4',level:'off'},
+ 'react.high.main':{model:'glm-5.3',level:'on'},'react.high.fb':{model:'glm-5.4',level:'off'},
+ 'result.main':{model:'local/glm-5.3-flash',level:'low'},'result.fb':{model:'glm-5.4',level:'off'}
+};
+function findModel(id){for(var i=0;i<MODELS.length;i++){if(MODELS[i].id===id)return MODELS[i];}return MODELS[0];}
+function el(tag,attrs,kids){var e=document.createElement(tag);for(var k in attrs||{}){if(k==='text')e.textContent=attrs[k];else e.setAttribute(k,attrs[k]);}(kids||[]).forEach(function(c){e.appendChild(c);});return e;}
+function modelSelect(path,label,cls){
+  var s=el('select',{'aria-label':label,'class':cls||''});
+  MODELS.forEach(function(m){s.appendChild(el('option',{value:m.id,text:m.label}));});
+  s.value=sel[path].model;
+  s.onchange=function(){var m=findModel(s.value),old=sel[path];sel[path]={model:s.value,level:m.levels.indexOf(old.level)>=0?old.level:m.def};render();};
+  return s;
+}
+function levelSelect(path,label,cls){
+  var m=findModel(sel[path].model),s=el('select',{'aria-label':label,'class':cls});
+  m.levels.forEach(function(l){s.appendChild(el('option',{value:l,text:NAMES[l]}));});
+  s.value=sel[path].level;s.disabled=m.levels.length===1;
+  s.onchange=function(){sel[path].level=s.value;};
+  return s;
+}
+function render(){
+  var fws=document.getElementById('fws');fws.innerHTML='';
+  [['cc','cc 框架','Claude Agent SDK'],['cx','cx 框架','Codex SDK'],['react','react 框架','进程内 ReAct']].forEach(function(f){
+    var sec=el('section',{'class':'fw'},[el('span',{'class':'t',text:f[1]}),el('span',{'class':'s',text:f[2]})]);
+    var head=el('div',{'class':'grid head'},[el('span'),el('span',{text:'模型'}),el('span',{},[document.createTextNode('思考等级'),el('span',{'class':'tag',text:'新增'})])]);
+    sec.appendChild(head);
+    [['low','低档'],['medium','中档'],['high','高档']].forEach(function(t){
+      var b=f[0]+'.'+t[0],n=f[1]+' '+t[1];
+      var g=el('div',{'class':'grid tier'},[
+        el('span',{text:t[1],style:'font-size:14px'}),modelSelect(b+'.main',n+' 模型'),levelSelect(b+'.main',n+' 思考等级','lv'),
+        el('span',{'class':'fblabel',text:'兜底'}),modelSelect(b+'.fb',n+' 兜底模型','fb'),levelSelect(b+'.fb',n+' 兜底思考等级','fb')]);
+      if(sel[b+'.main'].model===sel[b+'.fb'].model){g.appendChild(el('span'));g.appendChild(el('span',{'class':'err',text:'兜底模型须与主模型不同',style:'grid-column:2/4'}));}
+      sec.appendChild(g);
+    });
+    fws.appendChild(sec);
+  });
+  var rs=document.getElementById('results');rs.innerHTML='';
+  [['result.main','主模型','写结论用；思考等级只作用于写结论这一步'],['result.fb','兜底模型','主模型首字超时后接管，须与主模型不同']].forEach(function(r){
+    rs.appendChild(el('div',{'class':'res'},[el('span',{text:r[1],style:'font-size:14px'}),
+      el('div',{'class':'g'},[modelSelect(r[0],r[1]),levelSelect(r[0],r[1]+' 思考等级','lv')]),
+      el('span',{'class':'hint',text:r[2]})]));
+  });
+  document.getElementById('resultClash').hidden=sel['result.main'].model!==sel['result.fb'].model;
+}
+render();
+</script>
+</body>
+</html>
