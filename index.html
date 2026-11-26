@@ -28,6 +28,9 @@ select.fb{border:1px dashed var(--new);background:var(--newbg)}
 select:disabled{background:var(--bg);color:#6b7280}
 .fblabel{font-size:12px;color:var(--tagfg);text-align:right}
 .err{font-size:12px;color:var(--err)}
+.tier.ultra{background:var(--newbg);margin:0 -8px;padding:10px 8px;border-radius:4px}
+.uhint{grid-column:2/4;font-size:12px;color:var(--tagfg);line-height:1.5}
+.efforts{display:flex;flex-wrap:wrap;gap:8px}.efforts span{border:1px solid var(--input);border-radius:4px;padding:6px 14px;font-size:13px}.efforts .on{border:1px dashed var(--new);background:var(--newbg);color:var(--tagfg)}
 .results{display:flex;flex-wrap:wrap;gap:16px 32px}
 .res{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:8px}
 .res .g{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:10px}
@@ -48,11 +51,16 @@ td{padding:10px 8px;border-bottom:1px solid var(--line2)}
 <section class="card">
   <div>
     <h1>模型配置</h1>
-    <p class="lead">本次新增两处（橙色标出）：① 每个模型下拉右侧加「思考等级」；② 三个框架每一档的模型下面加一个「兜底」模型。思考等级的选项随所选型号变化，列表由后端接口给出，页面不写死。下拉可点选，换型号时等级会按规则重置。</p>
+    <p class="lead">本次新增三处（橙色标出）：① 每个模型下拉右侧加「思考等级」；② 三个框架每一档的模型下面加一个「兜底」模型；③ 每个框架加一行「极高档」，可以整行不填。思考等级的选项随所选型号变化，列表由后端接口给出，页面不写死。下拉可点选，换型号时等级会按规则重置。</p>
   </div>
   <div class="modes">
     <div><span class="k">快速模式</span><span class="v">cx 框架</span></div>
     <div><span class="k">深度模式</span><span class="v">cc 框架</span></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <h2>提问页效果档</h2>
+    <div class="efforts"><span>自动</span><span>低</span><span>中</span><span>高</span><span class="on">极高<span class="tag">新增</span></span></div>
+    <span class="hint">「自动」只会在低、中、高里分，不会分到极高；极高只有用户手动选才走，请求参数 effort 传 ultra。</span>
   </div>
   <div style="display:flex;flex-direction:column;gap:14px">
     <h2>框架与过程模型</h2>
@@ -112,25 +120,35 @@ var MODELS=[
 var sel={
  'cc.low.main':{model:'glm-5.4',level:'off'},'cc.low.fb':{model:'glm-5.3',level:'off'},
  'cc.medium.main':{model:'hy4',level:'off'},'cc.medium.fb':{model:'glm-5.4',level:'off'},
+ 'cc.ultra.main':{model:'',level:''},'cc.ultra.fb':{model:'',level:''},
  'cc.high.main':{model:'claude-sonnet-5-5',level:'xhigh'},'cc.high.fb':{model:'claude-opus-5-5',level:'high'},
  'cx.low.main':{model:'kimi-k3.1-pro',level:'off'},'cx.low.fb':{model:'glm-5.4',level:'off'},
  'cx.medium.main':{model:'gpt-6.1-sol',level:'off'},'cx.medium.fb':{model:'glm-5.4',level:'off'},
+ 'cx.ultra.main':{model:'',level:''},'cx.ultra.fb':{model:'',level:''},
  'cx.high.main':{model:'gpt-6.1-sol',level:'on'},'cx.high.fb':{model:'kimi-k3.1-pro',level:'off'},
  'react.low.main':{model:'glm-5.3',level:'off'},'react.low.fb':{model:'glm-5.4',level:'off'},
  'react.medium.main':{model:'glm-5.3',level:'off'},'react.medium.fb':{model:'glm-5.4',level:'off'},
+ 'react.ultra.main':{model:'',level:''},'react.ultra.fb':{model:'',level:''},
  'react.high.main':{model:'glm-5.3',level:'on'},'react.high.fb':{model:'glm-5.4',level:'off'},
  'result.main':{model:'local/glm-5.3-flash',level:'low'},'result.fb':{model:'glm-5.4',level:'off'}
 };
 function findModel(id){for(var i=0;i<MODELS.length;i++){if(MODELS[i].id===id)return MODELS[i];}return MODELS[0];}
 function el(tag,attrs,kids){var e=document.createElement(tag);for(var k in attrs||{}){if(k==='text')e.textContent=attrs[k];else e.setAttribute(k,attrs[k]);}(kids||[]).forEach(function(c){e.appendChild(c);});return e;}
-function modelSelect(path,label,cls){
+function isUltra(path){return path.indexOf('.ultra.')>0;}
+function modelSelect(path,label,cls,empty){
   var s=el('select',{'aria-label':label,'class':cls||''});
+  if(empty)s.appendChild(el('option',{value:'',text:empty}));
   MODELS.forEach(function(m){s.appendChild(el('option',{value:m.id,text:m.label}));});
   s.value=sel[path].model;
-  s.onchange=function(){var m=findModel(s.value),old=sel[path];sel[path]={model:s.value,level:m.levels.indexOf(old.level)>=0?old.level:m.def};render();};
+  s.onchange=function(){
+    if(!s.value){sel[path]={model:'',level:''};render();return;}
+    var m=findModel(s.value),old=sel[path],dflt=isUltra(path)?m.levels[m.levels.length-1]:m.def;
+    sel[path]={model:s.value,level:m.levels.indexOf(old.level)>=0?old.level:dflt};render();};
   return s;
 }
 function levelSelect(path,label,cls){
+  if(!sel[path].model){var e=el('select',{'aria-label':label,'class':cls});
+    e.appendChild(el('option',{value:'',text:path.slice(-5)==='.main'?'最高':'—'}));e.disabled=true;return e;}
   var m=findModel(sel[path].model),s=el('select',{'aria-label':label,'class':cls});
   m.levels.forEach(function(l){s.appendChild(el('option',{value:l,text:NAMES[l]}));});
   s.value=sel[path].level;s.disabled=m.levels.length===1;
@@ -143,12 +161,13 @@ function render(){
     var sec=el('section',{'class':'fw'},[el('span',{'class':'t',text:f[1]}),el('span',{'class':'s',text:f[2]})]);
     var head=el('div',{'class':'grid head'},[el('span'),el('span',{text:'模型'}),el('span',{},[document.createTextNode('思考等级'),el('span',{'class':'tag',text:'新增'})])]);
     sec.appendChild(head);
-    [['low','低档'],['medium','中档'],['high','高档']].forEach(function(t){
-      var b=f[0]+'.'+t[0],n=f[1]+' '+t[1];
-      var g=el('div',{'class':'grid tier'},[
-        el('span',{text:t[1],style:'font-size:14px'}),modelSelect(b+'.main',n+' 模型'),levelSelect(b+'.main',n+' 思考等级','lv'),
-        el('span',{'class':'fblabel',text:'兜底'}),modelSelect(b+'.fb',n+' 兜底模型','fb'),levelSelect(b+'.fb',n+' 兜底思考等级','fb')]);
-      if(sel[b+'.main'].model===sel[b+'.fb'].model){g.appendChild(el('span'));g.appendChild(el('span',{'class':'err',text:'兜底模型须与主模型不同',style:'grid-column:2/4'}));}
+    [['low','低档'],['medium','中档'],['high','高档'],['ultra','极高档']].forEach(function(t){
+      var b=f[0]+'.'+t[0],n=f[1]+' '+t[1],u=t[0]==='ultra';
+      var g=el('div',{'class':'grid tier'+(u?' ultra':'')},[
+        el('span',{text:t[1],style:'font-size:14px'}),modelSelect(b+'.main',n+' 模型',u?'fb':'',u?'不填则沿用高档的型号':''),levelSelect(b+'.main',n+' 思考等级','lv'),
+        el('span',{'class':'fblabel',text:'兜底'}),modelSelect(b+'.fb',n+' 兜底模型','fb',u?'不填':''),levelSelect(b+'.fb',n+' 兜底思考等级','fb')]);
+      if(u)g.appendChild(el('span')),g.appendChild(el('span',{'class':'uhint',text:'只有用户手动选「极高」才走这一行。不填型号：沿用高档型号，思考开到该型号最高；填了型号默认也选最高。'}));
+      if(sel[b+'.main'].model&&sel[b+'.main'].model===sel[b+'.fb'].model){g.appendChild(el('span'));g.appendChild(el('span',{'class':'err',text:'兜底模型须与主模型不同',style:'grid-column:2/4'}));}
       sec.appendChild(g);
     });
     fws.appendChild(sec);
